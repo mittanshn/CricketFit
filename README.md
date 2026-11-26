@@ -4,6 +4,8 @@ A full-stack cricket practice and fitness tracker. It plans your week, recommend
 
 [![CI](https://github.com/mittanshn/CricketFit/actions/workflows/ci.yml/badge.svg)](https://github.com/mittanshn/CricketFit/actions/workflows/ci.yml)
 
+![CricketFit dashboard showing Today's Plan, weekly goals, and streak](docs/dashboard.png)
+
 ## Features
 
 - **Guided onboarding**: role, skill level, goals, weekly availability, and upcoming match date. Weekly targets are derived from your availability.
