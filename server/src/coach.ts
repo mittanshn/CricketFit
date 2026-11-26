@@ -51,7 +51,36 @@ function buildCoachContext(): string {
   const analytics =
     sessions.length > 0 ? buildAnalytics(sessions, mapRoleForAnalytics(profile.role)) : null;
 
+  // Pre-computed facts so the model doesn't have to count or date-math over raw JSON,
+  // which small local models do unreliably.
+  const latest = sessions[0];
+  const weekStart = analytics?.latestWeek ?? null;
+  const sessionsThisWeek = weekStart
+    ? sessions.filter((s) => toDateKey(new Date(s.date)) >= weekStart)
+    : [];
+  const daysSinceLast = latest
+    ? Math.floor((today.getTime() - new Date(latest.date).getTime()) / 86_400_000)
+    : null;
+  const quickFacts: string[] = [`Today's date: ${toDateKey(today)}`];
+  if (latest) {
+    quickFacts.push(
+      `Most recent session: ${toDateKey(new Date(latest.date))} (${daysSinceLast} days ago), ` +
+        `${latest.sessionType}, ${latest.duration} min, intensity ${latest.intensity}, ` +
+        `performance ${latest.performanceRating}/10, fatigue ${latest.fatigueLevel}/10, ` +
+        `notes: "${latest.notes}"`,
+    );
+  }
+  if (weekStart) {
+    quickFacts.push(
+      `Sessions in the week starting ${weekStart}: ${sessionsThisWeek.length} ` +
+        `(${sessionsThisWeek.map((s) => s.sessionType).join(", ") || "none"})`,
+    );
+  }
+
   const lines: string[] = [
+    "## Quick Facts (already counted for you; trust these over your own counting)",
+    ...quickFacts,
+    "",
     "## Player Profile",
     JSON.stringify(profile),
     "",
@@ -87,12 +116,15 @@ export function getCoachProvider(env: NodeJS.ProcessEnv = process.env): CoachPro
 }
 
 const SYSTEM_INSTRUCTIONS =
-  "You are the CricketFit AI Coach, embedded in a cricket training app. Answer the " +
-  "player's questions using ONLY the data provided below about their practice sessions, " +
-  "games, plans, and profile. Be specific and cite real numbers, dates, and notes from " +
-  "the data. Keep answers concise (a few sentences unless the question calls for more) " +
-  "and encouraging, like a coach would be. If the data doesn't cover the question, say " +
-  "so honestly instead of making anything up.\n\n";
+  "You are the CricketFit AI Coach, embedded in a cricket training app, talking to one player. " +
+  "Use the data below for every fact about the player: cite real numbers, dates, and notes, " +
+  "and never invent any. Weight the most recent sessions and games most heavily. " +
+  "When the player asks for advice (technique, fitness, endurance, recovery), combine their " +
+  "data with general cricket coaching knowledge and give 2 to 4 concrete, specific suggestions, " +
+  "making clear which parts come from their data and which are general advice. " +
+  "Don't recommend more training load when their recent fatigue is high. For pain or " +
+  "injury, suggest seeing a physio or doctor. Keep answers concise and encouraging, like a " +
+  "coach. If the data doesn't cover a factual question, say so instead of guessing.\n\n";
 
 export async function callOllama(
   system: string,
