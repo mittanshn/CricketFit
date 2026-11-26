@@ -16,7 +16,7 @@ A full-stack cricket practice and fitness tracker. It plans your week, recommend
 - **Progress goals, streaks, milestones**: weekly progress bars for sessions, minutes, balls, and fitness work. The streak counts consecutive weeks that hit your session goal, so it rewards consistency without rewarding daily overtraining.
 - **Trends and insights**: for example "Your bowling workload increased 50% this week" or "You haven't trained fielding in 11 days".
 - **Match linkage**: compares the week of training before your latest game with how the game went and suggests what to work on.
-- **AI Coach**: a chat that answers questions using only your profile, sessions, games, notes, and plans (Claude, via the Anthropic API).
+- **AI Coach**: a chat that answers questions using only your profile, sessions, games, notes, and plans. Runs free and locally on Ollama by default; can use Claude via the Anthropic API instead.
 - **Empty states and demo mode**: every empty screen offers a first action or one click to load realistic sample data.
 
 ## Tech stack
@@ -26,7 +26,7 @@ A full-stack cricket practice and fitness tracker. It plans your week, recommend
 | Client | React 19, TypeScript, Vite, React Router, Axios |
 | Server | Node.js, Express 5, TypeScript |
 | Persistence | JSON files on disk (`server/data/`, git-ignored) |
-| AI | Anthropic SDK (`claude-opus-5`) |
+| AI | Ollama (local, default) or the Anthropic SDK (`claude-opus-5-5`), selectable per `.env` |
 | Tests | Vitest |
 | CI | GitHub Actions |
 | Prototype analytics | Python and pandas (`data_models/`) |
@@ -46,7 +46,7 @@ flowchart LR
     end
 
     Disk[("server/data/*.json")]
-    Claude["Anthropic API"]
+    Claude["Ollama or Anthropic API"]
 
     Pages -- "HTTP / JSON" --> API
     API --> Logic
@@ -87,15 +87,25 @@ Open http://localhost:5173. The first visit takes you through onboarding. On any
 
 ### AI Coach setup (optional)
 
-The coach calls the Anthropic API, so it needs your own key. Without one the rest of the app works normally and the coach shows a "not set up" message.
+The rest of the app works without this. The coach has two interchangeable providers, chosen with `COACH_PROVIDER` in `server/.env`.
+
+**Ollama (default): free, local, no account or API key.** Your data never leaves your machine.
+
+1. Install Ollama from https://ollama.com/download and start it.
+2. Download a model (about 5 GB): `ollama pull llama3.1:8b`
+3. Restart the API server. That's it.
+
+Set `OLLAMA_MODEL` in `.env` to use a different model (a larger one gives better answers if you have the RAM).
+
+**Anthropic (Claude): paid API key.**
 
 ```bash
 cd server
 cp .env.example .env
-# edit .env and set ANTHROPIC_API_KEY
+# set COACH_PROVIDER=anthropic and ANTHROPIC_API_KEY in .env
 ```
 
-Restart the server after adding the key. `.env` is git-ignored.
+Restart the server after changing `.env`. `.env` is git-ignored. If the chosen provider isn't set up, the coach page tells you what is missing.
 
 ## API
 
@@ -128,7 +138,7 @@ These are deliberately simple, explainable rules, not a black box.
 ## Testing and CI
 
 ```bash
-cd server && npm test          # Vitest unit tests (analytics + Today's Plan)
+cd server && npm test          # Vitest unit tests (analytics, Today's Plan, coach providers)
 cd server && npm run typecheck
 cd client && npm run lint && npm run build
 ```

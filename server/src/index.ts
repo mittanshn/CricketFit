@@ -357,11 +357,17 @@ app.post("/coach/ask", async (req, res) => {
     const answer = await askCoach(question, Array.isArray(history) ? history : []);
     res.json({ answer });
   } catch (error) {
-    if (error instanceof Error && error.message === "NOT_CONFIGURED") {
-      res.status(500).json({
-        message:
-          "The AI Coach isn't set up yet. Add ANTHROPIC_API_KEY to server/.env and restart the server.",
-      });
+    const code = error instanceof Error ? error.message : "";
+    const messages: Record<string, string> = {
+      NOT_CONFIGURED:
+        "The AI Coach isn't set up yet. Add ANTHROPIC_API_KEY to server/.env, or remove COACH_PROVIDER to use the free local Ollama coach, then restart the server.",
+      OLLAMA_UNREACHABLE:
+        "Can't reach Ollama. Install it from https://ollama.com/download and make sure it is running (the llama icon in your menu bar).",
+      OLLAMA_MODEL_MISSING:
+        `Ollama is running but the model isn't downloaded yet. In a terminal run: ollama pull ${process.env.OLLAMA_MODEL || "llama3.1:8b"}`,
+    };
+    if (messages[code]) {
+      res.status(503).json({ message: messages[code] });
       return;
     }
     console.error(error);
